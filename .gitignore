@@ -1,0 +1,7 @@
+node_modules/
+# Cliente OAuth de Google para las analiticas de YouTube: es personal, no se sube
+credentials.json
+client_secret*.json
+*.log
+.DS_Store
+Thumbs.db

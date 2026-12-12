@@ -1,0 +1,185 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy"
+        content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:">
+  <title>Hub Multicuenta</title>
+  <link rel="stylesheet" href="estilos.css">
+</head>
+<body class="modo-cuenta">
+  <aside id="lateral">
+    <div class="marca">Hub <span>Multicuenta</span></div>
+    <div class="nav">
+      <button id="nav-analiticas" class="nav-btn">&#128202; Anal&iacute;ticas</button>
+      <button id="nav-vpns" class="nav-btn">&#128737;&#65039; VPNs</button>
+    </div>
+    <nav id="lista"></nav>
+    <div class="pie-lateral">
+      <button id="btn-agregar" class="principal">+ Agregar cuenta</button>
+      <label class="ajuste" title="Las demas se duermen sin cerrar sesion. Menos = menos RAM.">
+        Pesta&ntilde;as abiertas a la vez
+        <select id="sel-vivas"></select>
+      </label>
+      <div id="ram" class="tenue"></div>
+      <button id="btn-datos" class="mini enlace" title="Donde se guardan las cuentas, VPNs y logins">Abrir carpeta de datos</button>
+    </div>
+  </aside>
+
+  <main id="centro">
+    <!-- ===================== CUENTA ===================== -->
+    <section id="pantalla-cuenta" class="pantalla">
+      <header id="barra">
+        <button id="btn-atras"   title="Atras">&#8592;</button>
+        <button id="btn-recarga" title="Recargar pagina (Ctrl+R)">&#10227;</button>
+        <button id="btn-inicio"  title="Volver a la pagina de inicio de la cuenta">&#8962;</button>
+        <button id="btn-stats"   title="Abrir las analiticas oficiales de esta cuenta">&#128202;</button>
+        <div id="titulo-cuenta"></div>
+        <div id="vpn-control" title="VPN de esta cuenta">
+          <span class="etq">VPN</span>
+          <button id="vpn-switch" class="switch" role="switch" aria-checked="false"><span class="bola"></span></button>
+          <select id="vpn-sel"></select>
+        </div>
+        <button id="btn-donde" title="Comprueba la IP real por la que sale esta cuenta">&iquest;Desde d&oacute;nde sale?</button>
+        <div id="ip-resultado" class="tenue"></div>
+        <div class="espacio"></div>
+        <div id="cargando" hidden>cargando&hellip;</div>
+        <button id="btn-editar" title="Cambiar nombre o VPN">Editar cuenta</button>
+        <button id="btn-quitar" class="peligro" title="Quitar esta cuenta del hub">Quitar cuenta</button>
+      </header>
+      <div id="aviso" hidden></div>
+      <!-- Aqui encima se pinta la pestana nativa de la cuenta -->
+      <div id="vistas">
+        <div id="cargando-vista" class="tenue">Abriendo la cuenta&hellip;</div>
+        <div id="bienvenida" class="vacio grande" hidden>
+          <b>Todavia no hay cuentas.</b>
+          Pulsa <b>+ Agregar cuenta</b>, elige la plataforma e inicia sesion una vez en la pestana:
+          la sesion queda guardada.
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================== ANALITICAS ===================== -->
+    <section id="pantalla-analiticas" class="pantalla" hidden>
+      <div class="contenido">
+        <h1>Anal&iacute;ticas</h1>
+        <div class="filtros">
+          <label>Desde <input type="date" id="an-desde"></label>
+          <label>Hasta <input type="date" id="an-hasta"></label>
+          <button data-dias="7">7 d&iacute;as</button>
+          <button data-dias="28">28 d&iacute;as</button>
+          <button data-dias="90">90 d&iacute;as</button>
+          <button id="an-actualizar" class="principal">Actualizar</button>
+        </div>
+        <div id="yt-tarjeta" class="tarjeta"></div>
+        <h2>Por cuenta</h2>
+        <div class="tabla-envoltura">
+          <table id="an-tabla">
+            <thead><tr>
+              <th>Cuenta</th><th>Vistas</th><th>Me gusta</th><th>Comentarios</th><th>Compartidos</th><th>Seguidores</th><th></th>
+            </tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+        <p class="nota">
+          <b>YouTube</b> trae sus numeros de la API oficial (con 1&ndash;2 dias de retraso, como en YouTube Studio).
+          <b>TikTok e Instagram</b> no dan sus estadisticas a programas externos sin una app de desarrollador
+          aprobada por ellos; el boton <i>Abrir</i> te lleva a las analiticas oficiales de esa cuenta,
+          ya con la sesion iniciada.
+        </p>
+      </div>
+    </section>
+
+    <!-- ===================== VPNs ===================== -->
+    <section id="pantalla-vpns" class="pantalla" hidden>
+      <div class="contenido">
+        <h1>VPNs</h1>
+        <p class="nota">
+          Cada VPN es un servidor que te da tu proveedor (NordVPN, Surfshark, un proxy residencial&hellip;).
+          Sirven <b>HTTP</b> y <b>SOCKS5</b>, con o sin usuario y clave.
+          Las claves se guardan solo en este ordenador, en la carpeta de datos del hub.
+        </p>
+        <div id="vpn-perfiles" class="perfiles"></div>
+        <button id="btn-nueva-vpn" class="principal">+ Agregar VPN</button>
+
+        <h2>Qu&eacute; VPN usa cada cuenta</h2>
+        <div class="filtros">
+          <span>A todas:</span>
+          <select id="vpn-todas-sel"></select>
+          <button id="vpn-todas-asignar">Asignar</button>
+          <button id="vpn-todas-on">Encender todas</button>
+          <button id="vpn-todas-off">Apagar todas</button>
+        </div>
+        <div class="tabla-envoltura">
+          <table id="vpn-tabla">
+            <thead><tr><th>Cuenta</th><th>VPN</th><th>Encendida</th><th>Sale por</th></tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+        <p class="nota">
+          Consejo: deja cada cuenta <b>siempre con la misma VPN</b>. Una cuenta que un dia sale de un pais y
+          otro de tu conexion normal parece mas sospechosa que una que nunca cambia.
+          Si una cuenta tiene la VPN encendida y la VPN falla, el hub <b>no carga</b> esa pestana:
+          nunca la deja salir por tu IP real.
+        </p>
+      </div>
+    </section>
+  </main>
+
+  <div id="toast"></div>
+
+  <!-- ===================== DIALOGO: AGREGAR / EDITAR CUENTA ===================== -->
+  <dialog id="dlg-cuenta">
+    <form id="form-cuenta">
+      <h2 id="f-titulo">Agregar cuenta</h2>
+      <label>Nombre <input id="f-nombre" placeholder="Ej: TikTok Tienda" autocomplete="off"></label>
+      <label>Plataforma <select id="f-plataforma"></select></label>
+      <div id="f-otra" class="grupo-campos" hidden>
+        <label>Nombre de la plataforma <input id="f-plat-nombre" placeholder="Ej: Facebook" autocomplete="off"></label>
+        <label>Direccion web que abre la pestana <input id="f-url" placeholder="https://..." autocomplete="off"></label>
+      </div>
+      <label>VPN <select id="f-vpn"></select></label>
+      <label class="radio"><input type="checkbox" id="f-vpn-on"> Encenderla desde el principio</label>
+      <div id="f-error" class="error-form" hidden></div>
+      <div class="botones">
+        <button type="button" id="f-cancelar">Cancelar</button>
+        <button type="submit" class="principal" id="f-enviar">Agregar</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- ===================== DIALOGO: VPN ===================== -->
+  <dialog id="dlg-vpn">
+    <form id="form-vpn">
+      <h2 id="v-titulo">Agregar VPN</h2>
+      <input type="hidden" id="v-id">
+      <div class="dos">
+        <label class="crece">Nombre <input id="v-nombre" placeholder="Ej: Mexico 1" autocomplete="off"></label>
+        <label class="corto">Pais <input id="v-pais" placeholder="MX" maxlength="3" autocomplete="off"></label>
+      </div>
+      <div class="dos">
+        <label class="corto">Tipo
+          <select id="v-tipo">
+            <option value="http">HTTP</option>
+            <option value="socks5">SOCKS5</option>
+          </select>
+        </label>
+        <label class="crece">Servidor <input id="v-host" placeholder="IP o nombre del servidor" autocomplete="off"></label>
+        <label class="corto">Puerto <input id="v-puerto" placeholder="8080" inputmode="numeric" autocomplete="off"></label>
+      </div>
+      <div class="dos">
+        <label class="crece">Usuario <input id="v-usuario" placeholder="si tiene" autocomplete="off"></label>
+        <label class="crece">Clave <input id="v-clave" type="password" placeholder="si tiene" autocomplete="off"></label>
+      </div>
+      <p class="nota" id="v-nota-clave" hidden>Deja la clave vacia para conservar la que ya tenia.</p>
+      <div id="v-error" class="error-form" hidden></div>
+      <div class="botones">
+        <button type="button" id="v-cancelar">Cancelar</button>
+        <button type="submit" class="principal">Guardar</button>
+      </div>
+    </form>
+  </dialog>
+
+  <script src="renderer.js"></script>
+</body>
+</html>
