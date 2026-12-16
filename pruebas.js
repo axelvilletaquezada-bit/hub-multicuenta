@@ -6,6 +6,7 @@
  *   electron . --autoprueba [--red]   arranque, sesiones, ventana, analiticas
  *   electron . --prueba-cuentas       agregar / editar / quitar cuentas
  *   electron . --prueba-vpn           SOCKS5 y HTTP con clave, fallo cerrado
+ *   electron . --prueba-limpieza      copias de videos de TikTok y respaldo ligero
  *   electron . --captura salida.png [cuenta|analiticas|vpns|editar]
  */
 
@@ -280,6 +281,71 @@ async function pruebaVpn(api) {
   terminar();
 }
 
+/** Limpieza de las copias de videos de TikTok y respaldo ligero (sin conexion). */
+async function pruebaLimpieza() {
+  const path = require('path');
+  const limpieza = require('./limpieza');
+  const datos = fs.mkdtempSync(path.join(require('os').tmpdir(), 'hub-respaldo-'));   // respaldo de mentira, aparte
+  const nombre = `prueba-limpieza-${Date.now()}`;
+  const part = path.join(app.getPath('userData'), 'Partitions', nombre);
+  const mb = (d) => (fs.existsSync(d) ? fs.readdirSync(d, { recursive: true, withFileTypes: true }) : [])
+    .filter((f) => f.isFile()).reduce((n, f) => n + fs.statSync(path.join(f.parentPath, f.name)).size, 0) / 1048576;
+
+  // El respaldo va primero, como en el hub: con las sesiones aun cerradas
+  const cerrada = path.join(datos, 'Partitions', 'tt-cerrada');
+  const poner = (r, n) => { fs.mkdirSync(path.dirname(path.join(cerrada, r)), { recursive: true }); fs.writeFileSync(path.join(cerrada, r), Buffer.alloc(n, 1)); };
+  poner('Network/Cookies', 20480);
+  poner('Cache/datos', 3 * 1048576);
+  poner('IndexedDB/https_www.tiktok.com_0.indexeddb.leveldb/LOG', 100);
+  poner('IndexedDB/https_www.tiktok.com_0.indexeddb.blob/7/00/19', 30 * 1048576);
+  const dir = path.join(datos, 'respaldo-logins');
+  for (const d of ['2020-01-01', '2020-01-02', '2020-01-03', '2020-01-04', 'a-medias']) fs.mkdirSync(path.join(dir, d), { recursive: true });
+  const destino = limpieza.respaldarLogins(datos);
+  ok(destino && fs.existsSync(path.join(destino, 'tt-cerrada', 'Network', 'Cookies')), 'el respaldo incluye las cookies');
+  ok(destino && fs.existsSync(path.join(destino, 'tt-cerrada', 'IndexedDB', 'https_www.tiktok.com_0.indexeddb.leveldb', 'LOG')), 'y las llaves de seguridad de TikTok');
+  ok(destino && mb(destino) < 1, `pero no videos ni cache (${destino ? mb(destino).toFixed(2) : '?'} MB)`);
+  ok(fs.readdirSync(dir).length === 3 && !fs.existsSync(path.join(dir, 'a-medias')), `quedan 3 respaldos: ${fs.readdirSync(dir).join(', ')}`);
+  fs.rmSync(datos, { recursive: true, force: true });
+
+  const ses = session.fromPartition('persist:' + nombre);
+  ses.protocol.handle('https', () => new Response('<html></html>', { headers: { 'content-type': 'text/html' } }));
+  await ses.cookies.set({ url: 'https://www.tiktok.com', name: 'sesion', value: 'x', expirationDate: Date.now() / 1000 + 9e5 });
+  await ses.cookies.flushStore();
+  const w = new BrowserWindow({ show: false, webPreferences: { session: ses } });
+  await w.loadURL('https://www.tiktok.com/');
+  const js = (c) => w.webContents.executeJavaScript(c);
+  await js(`new Promise((ok, mal) => {
+    const q = indexedDB.open('web_creation_draft', 3);
+    q.onupgradeneeded = () => { q.result.createObjectStore('local_draft_1'); q.result.createObjectStore('resource_1'); };
+    q.onerror = () => mal(q.error);
+    q.onsuccess = () => {
+      const tx = q.result.transaction(['local_draft_1', 'resource_1'], 'readwrite');
+      const viejo = Date.now() - 3 * 864e5, video = () => new Blob([new Uint8Array(5 * 1048576).fill(7)]);
+      tx.objectStore('local_draft_1').put({ updateTime: viejo }, 'BORRADOR');
+      const r = tx.objectStore('resource_1');
+      for (let i = 0; i < 6; i++) r.put({ updateTime: viejo, isLocked: false, data: video() }, '/viejo' + i + '/v');
+      r.put({ updateTime: viejo, data: video() }, '/BORRADOR/v');
+      r.put({ updateTime: Date.now(), data: video() }, '/reciente/v');
+      r.put({ updateTime: viejo, isLocked: true, data: video() }, '/bloqueado/v');
+      r.put({ data: video() }, '/sinfecha/v');
+      tx.oncomplete = () => { q.result.close(); ok(); };
+    };
+  })`);
+  await esperar(1000);
+  const antes = mb(path.join(part, 'IndexedDB'));
+  const r = await limpieza.limpiarTikTok(w.webContents);
+  ok(r.borrados === 6 && r.mb === 30 && r.conservados === 4, `borra solo lo viejo sin borrador: ${JSON.stringify(r)}`);
+  const quedan = await js(`new Promise((ok) => { const q = indexedDB.open('web_creation_draft'); q.onsuccess = () => {
+    const k = q.result.transaction('resource_1').objectStore('resource_1').getAllKeys(); k.onsuccess = () => { q.result.close(); ok(k.result.join()); }; }; })`);
+  ok(quedan === '/BORRADOR/v,/bloqueado/v,/reciente/v,/sinfecha/v', `se quedan: ${quedan}`);
+  let despues = antes;
+  for (let i = 0; i < 40 && despues > antes - 29; i++) { await esperar(1000); despues = mb(path.join(part, 'IndexedDB')); }
+  ok(despues <= antes - 29, `el disco se libera de verdad: ${antes.toFixed(0)} MB -> ${despues.toFixed(0)} MB`);
+  ok((await ses.cookies.get({ name: 'sesion' })).length === 1, 'la cookie de sesion sigue ahi');
+  w.destroy();
+  terminar();
+}
+
 async function ejecutar(api) {
   // Ventana oculta que no se cierra: si no, al cerrar la ultima ventana
   // temporal de una prueba salta 'window-all-closed' y la app se cierra.
@@ -288,6 +354,7 @@ async function ejecutar(api) {
     const a = process.argv;
     if (a.includes('--prueba-cuentas')) return await pruebaCuentas(api);
     if (a.includes('--prueba-vpn')) return await pruebaVpn(api);
+    if (a.includes('--prueba-limpieza')) return await pruebaLimpieza();
     return await autoprueba(api);
   } catch (e) {
     console.error('ERROR INESPERADO:', e);

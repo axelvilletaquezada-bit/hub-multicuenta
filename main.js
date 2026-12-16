@@ -23,6 +23,7 @@ const os = require('os');
 const fs = require('fs');
 const { crearPuente } = require('./puente_socks');
 const { YouTubeAnaliticas } = require('./youtube_analytics');
+const limpieza = require('./limpieza');
 
 // Las pruebas (--autoprueba, --prueba-*, --captura) usan una carpeta temporal
 // para no tocar nunca tus cuentas ni tus logins. HUB_DATOS permite elegir otra.
@@ -42,6 +43,7 @@ const YT_CRED = path.join(__dirname, 'credentials.json');
 const UA = `Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 ` +
            `(KHTML, like Gecko) Chrome/${process.versions.chrome} Safari/537.36`;
 app.userAgentFallback = UA;
+app.commandLine.appendSwitch('disk-cache-size', String(100 * 1048576));   // cache: maximo 100 MB por cuenta
 
 const URLS = {
   TikTok:    'https://www.tiktok.com/tiktokstudio/upload',
@@ -64,26 +66,6 @@ function escribirSeguro(ruta, texto) {
   fs.mkdirSync(path.dirname(ruta), { recursive: true });
   fs.writeFileSync(ruta + '.tmp', texto);
   fs.renameSync(ruta + '.tmp', ruta);
-}
-
-/** Copia diaria de los logins (sin caches). Se guardan las 3 ultimas. */
-function respaldarLogins() {
-  try {
-    const part = path.join(DATOS, 'Partitions');
-    if (!fs.existsSync(part)) return null;
-    const dir = path.join(DATOS, 'respaldo-logins');
-    const destino = path.join(dir, new Date().toISOString().slice(0, 10));
-    if (fs.existsSync(destino)) return destino;
-    const CACHES = new Set(['Cache', 'Code Cache', 'GPUCache', 'DawnGraphiteCache', 'DawnWebGPUCache',
-      'Service Worker', 'blob_storage', 'Shared Dictionary', 'shared_proto_db', 'VideoDecodeStats']);
-    fs.cpSync(part, destino, { recursive: true, filter: (src) => !CACHES.has(path.basename(src)) });
-    for (const viejo of fs.readdirSync(dir).sort().slice(0, -3))
-      fs.rmSync(path.join(dir, viejo), { recursive: true, force: true });
-    return destino;
-  } catch (e) {
-    console.error('No se pudo respaldar los logins:', e.message);
-    return null;
-  }
 }
 
 // ------------------------------------------------------------
@@ -263,6 +245,7 @@ async function crearVista(id) {
   });
   const wc = view.webContents;
   wc.setWebRTCIPHandlingPolicy('disable_non_proxied_udp');   // WebRTC no filtra tu IP real
+  limpieza.vigilar(wc);                                      // borra las copias de videos que deja TikTok
   wc.setWindowOpenHandler(() => ({
     action: 'allow',
     overrideBrowserWindowOptions: {
@@ -632,7 +615,7 @@ function crearVentana(extra = {}) {
 
 app.whenReady().then(async () => {
   const a = process.argv;
-  if (a.includes('--autoprueba') || a.includes('--prueba-cuentas') || a.includes('--prueba-vpn'))
+  if (a.includes('--autoprueba') || a.includes('--prueba-cuentas') || a.includes('--prueba-vpn') || a.includes('--prueba-limpieza'))
     return require('./pruebas').ejecutar({
       CFG: () => CFG, leerCrudo, agregarCuenta, editarCuenta, quitarCuenta, prepararSesion,
       consultarIP, guardarPerfil, borrarPerfil, asignarVpn, probarPerfil, crearVentana, mostrar,
@@ -640,7 +623,7 @@ app.whenReady().then(async () => {
     });
   const i = a.indexOf('--captura');
   if (i > -1) return require('./pruebas').captura({ crearVentana, destino: a[i + 1], pantalla: a[i + 2] || 'cuenta' });
-  respaldarLogins();
+  limpieza.respaldarLogins(DATOS);
   crearVentana();
 });
 app.on('window-all-closed', () => {

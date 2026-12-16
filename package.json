@@ -1,6 +1,6 @@
 {
   "name": "hub-multicuenta",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Navegador de escritorio con una pestana aislada por cuenta (TikTok, Instagram, YouTube u otra web), con VPN/proxy por cuenta y analiticas.",
   "main": "main.js",
   "private": true,
@@ -8,7 +8,8 @@
     "start": "electron .",
     "prueba": "electron . --autoprueba",
     "prueba-cuentas": "electron . --prueba-cuentas",
-    "prueba-vpn": "electron . --prueba-vpn"
+    "prueba-vpn": "electron . --prueba-vpn",
+    "prueba-limpieza": "electron . --prueba-limpieza"
   },
   "devDependencies": {
     "electron": "44.5.1"

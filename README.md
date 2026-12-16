@@ -83,6 +83,13 @@ los logins de cada cuenta (`Partitions/`) y una copia diaria de los logins (`res
 guardan las 3 últimas). Nada de eso está en el repositorio. **No compartas esa carpeta:** quien la
 tenga entra a tus cuentas.
 
+### Espacio en disco
+
+TikTok Studio guarda en el navegador una copia completa de cada video que subes y no la borra nunca.
+El hub borra esas copias al abrir cada cuenta de TikTok, solo si tienen más de 12 horas y no son de un
+borrador guardado. No toca los logins, los borradores ni tus videos originales. El respaldo diario de
+logins no incluye videos.
+
 ## Pruebas
 
 En modo prueba el hub usa una carpeta temporal y nunca toca tus cuentas reales:
@@ -91,6 +98,7 @@ En modo prueba el hub usa una carpeta temporal y nunca toca tus cuentas reales:
 npm run prueba           # arranque, sesiones, ventana, analíticas
 npm run prueba-cuentas   # agregar / editar / quitar cuentas
 npm run prueba-vpn       # SOCKS5 y HTTP con clave, fallo cerrado (levanta servidores locales)
+npm run prueba-limpieza  # limpieza de disco y respaldo de logins
 ```
 
 ## Archivos
@@ -102,5 +110,6 @@ npm run prueba-vpn       # SOCKS5 y HTTP con clave, fallo cerrado (levanta servi
 | `preload.js` | Puente seguro entre interfaz y proceso principal |
 | `puente_socks.js` | Proxy local HTTP → SOCKS5 con usuario y clave (Chromium no lo trae) |
 | `youtube_analytics.js` | Cliente de la YouTube Analytics API (OAuth en el navegador) |
+| `limpieza.js` | Borra las copias de videos que deja TikTok y hace el respaldo diario de logins |
 | `pruebas.js` | Pruebas automáticas |
 | `INICIAR.bat` | Instala la primera vez y abre el hub (Windows) |
